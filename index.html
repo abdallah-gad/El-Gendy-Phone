@@ -525,7 +525,7 @@
           <div class="store-logo-box w-9 h-9 rounded-xl brand-gradient p-[2px] overflow-hidden shrink-0"></div>
           <div class="leading-tight">
             <div class="font-black text-sm brand-gradient-text store-name-text">الجندي فون</div>
-            <div class="text-[10px] text-amber-300 font-semibold">لوحة تحكم الإدارة</div>
+            <div id="admin-role-badge" class="text-[10px] text-amber-300 font-bold">لوحة تحكم الإدارة</div>
           </div>
         </div>
         <button id="close-admin-sidebar" class="lg:hidden p-1.5 rounded-lg hover:bg-white/10">
@@ -548,13 +548,13 @@
           <i data-lucide="shopping-cart" class="w-4 h-4"></i> الطلبات والمبيعات
           <span id="sidebar-order-count" class="mr-auto px-2 py-0.5 rounded-full text-[11px] bg-purple-500/25 text-purple-200">0</span>
         </button>
-        <button data-tab="catalog" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
+        <button data-tab="catalog" data-super="true" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
           <i data-lucide="layers" class="w-4 h-4"></i> الأقسام وأسعار الصيانة
         </button>
-        <button data-tab="cms" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
+        <button data-tab="cms" data-super="true" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
           <i data-lucide="file-text" class="w-4 h-4"></i> نصوص ومحتوى الموقع
         </button>
-        <button data-tab="settings" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
+        <button data-tab="settings" data-super="true" class="admin-tab-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition">
           <i data-lucide="settings" class="w-4 h-4"></i> الإعدادات واللوجو
         </button>
       </nav>
@@ -958,8 +958,12 @@
                   <input id="set-delivery" type="number" min="0" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-400 outline-none text-sm" />
                 </div>
                 <div>
-                  <label class="block text-xs font-bold text-slate-300 mb-1">كود دخول الأدمن (PIN)</label>
-                  <input id="set-pin" type="text" minlength="4" maxlength="10" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-amber-400 outline-none text-sm font-mono" dir="ltr" />
+                  <label class="block text-xs font-bold text-purple-300 mb-1">الرقم السري للأدمن (Admin PIN)</label>
+                  <input id="set-pin" type="password" minlength="4" maxlength="16" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-borderDark focus:border-purple-400 outline-none text-sm font-mono" dir="ltr" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-amber-300 mb-1">الرقم السري للسوبر أدمن (Master PIN)</label>
+                  <input id="set-super-pin" type="password" minlength="4" maxlength="20" required class="w-full px-3 py-2.5 rounded-xl bg-obsidian border border-amber-400/40 focus:border-amber-400 outline-none text-sm font-mono" dir="ltr" />
                 </div>
               </div>
               <button type="submit" class="glow-btn w-full py-3 rounded-xl font-bold text-sm text-white">حفظ الإعدادات</button>
@@ -1037,6 +1041,7 @@
           hours: 'يومياً من 11 صباحاً حتى 11 مساءً',
           deliveryFee: 50,
           adminPin: '1234',
+          superAdminPin: '998877',
           logoDataUrl: '',
           logoFit: 'cover',
           sheetsEnabled: false,
@@ -1224,6 +1229,7 @@
     let salesChartInst = null;
     let repairChartInst = null;
     let adminUnlocked = false;
+    let currentRole = null;
 
     // =========================================================================
     //  HELPERS
@@ -1902,20 +1908,45 @@
       document.getElementById('admin-pin-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const entered = document.getElementById('admin-pin-input').value.trim();
-        if (entered === String(state.settings.adminPin || '1234')) {
+        const superPin = String(state.settings.superAdminPin || '998877');
+        const adminPin = String(state.settings.adminPin || '1234');
+        if (entered === superPin) {
           adminUnlocked = true;
+          currentRole = 'super';
           closeModal();
           enterAdminDashboard();
+          showToast('مرحباً بك • تم الدخول بصلاحية سوبر أدمن');
+        } else if (entered === adminPin) {
+          adminUnlocked = true;
+          currentRole = 'admin';
+          closeModal();
+          enterAdminDashboard();
+          showToast('تم الدخول بصلاحية أدمن', 'info');
         } else {
-          showToast('كود الدخول غير صحيح', 'error');
+          showToast('الرقم السري غير صحيح', 'error');
         }
+      });
+    }
+
+    function applyRolePermissions() {
+      const isSuper = currentRole === 'super';
+      const badge = document.getElementById('admin-role-badge');
+      if (badge) {
+        badge.innerHTML = isSuper
+          ? '<span class="text-amber-300">★ سوبر أدمن (تحكم كامل)</span>'
+          : '<span class="text-purple-300">● أدمن (إدارة يومية)</span>';
+      }
+      document.querySelectorAll('.admin-tab-btn[data-super="true"]').forEach(btn => {
+        btn.classList.toggle('hidden', !isSuper);
       });
     }
 
     function enterAdminDashboard() {
       document.getElementById('storefront-view').classList.add('hidden');
       document.getElementById('admin-view').classList.remove('hidden');
-      switchAdminTab(adminTab);
+      applyRolePermissions();
+      const targetTab = (currentRole !== 'super' && ['catalog', 'cms', 'settings'].includes(adminTab)) ? 'overview' : adminTab;
+      switchAdminTab(targetTab);
       window.scrollTo(0, 0);
     }
 
@@ -1937,6 +1968,10 @@
     };
 
     function switchAdminTab(tab) {
+      if (currentRole !== 'super' && ['catalog', 'cms', 'settings'].includes(tab)) {
+        showToast('هذا القسم متاح للسوبر أدمن فقط', 'error');
+        tab = 'overview';
+      }
       adminTab = tab;
       document.getElementById('admin-page-title').textContent = TAB_TITLES[tab] || 'لوحة التحكم';
       document.querySelectorAll('.admin-tab-panel').forEach(p => p.classList.add('hidden'));
@@ -2413,7 +2448,9 @@
       document.getElementById('set-address').value = state.settings.address;
       document.getElementById('set-hours').value = state.settings.hours;
       document.getElementById('set-delivery').value = state.settings.deliveryFee;
-      document.getElementById('set-pin').value = state.settings.adminPin;
+      document.getElementById('set-pin').value = state.settings.adminPin || '1234';
+      const supIn = document.getElementById('set-super-pin');
+      if (supIn) supIn.value = state.settings.superAdminPin || '998877';
       const fitSel = document.getElementById('logo-fit-select');
       if (fitSel) fitSel.value = state.settings.logoFit || 'cover';
       const shEn = document.getElementById('sheets-enabled');
@@ -2430,7 +2467,14 @@
       state.settings.address = document.getElementById('set-address').value.trim();
       state.settings.hours = document.getElementById('set-hours').value.trim();
       state.settings.deliveryFee = Number(document.getElementById('set-delivery').value || 0);
-      state.settings.adminPin = document.getElementById('set-pin').value.trim() || '1234';
+      const newAdminPin = document.getElementById('set-pin').value.trim();
+      const newSuperPin = document.getElementById('set-super-pin').value.trim();
+      if (newAdminPin && newSuperPin && newAdminPin === newSuperPin) {
+        showToast('لازم الرقم السري للسوبر أدمن يكون مختلف عن الأدمن!', 'error');
+        return;
+      }
+      state.settings.adminPin = newAdminPin || '1234';
+      state.settings.superAdminPin = newSuperPin || '998877';
       saveState();
       applyBranding();
       showToast('تم حفظ إعدادات المتجر بنجاح!');
@@ -2774,6 +2818,7 @@
     // Lock session button inside Admin
     document.getElementById('lock-admin-btn').addEventListener('click', () => {
       adminUnlocked = false;
+      currentRole = null;
       exitAdminDashboard();
       if (window.location.hash === '#admin') history.replaceState(null, '', window.location.pathname + window.location.search);
       showToast('تم قفل لوحة التحكم بنجاح', 'info');
